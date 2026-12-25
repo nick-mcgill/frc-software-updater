@@ -29,6 +29,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
           New-Item -ItemType Directory -Force -Path portable\FRC-Software-Updater | Out-Null
           Copy-Item target\release\installer-app.exe portable\FRC-Software-Updater\
           Copy-Item target\release\installer-cli.exe portable\FRC-Software-Updater\
