@@ -1,0 +1,4 @@
+[workspace]
+members = ["crates/installer-core", "crates/installer-cli", "crates/installer-app"]
+resolver = "2"
+

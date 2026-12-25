@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "season": 2027,
+  "name": "2027 FRC Software Baseline",
+  "packages": [
+    {
+      "id": "git",
+      "title": "Git",
+      "adapter": "winget",
+      "required": true,
+      "scope": "User",
+      "dependencies": [],
+      "probe": {
+        "kind": "winget",
+        "arguments": {
+          "package_id": "Git.Git"
+        }
+      },
+      "parameters": {
+        "package_id": "Git.Git",
+        "version": "2.56.1.2"
+      }
+    },
+    {
+      "id": "github-cli",
+      "title": "GitHub CLI",
+      "adapter": "winget",
+      "required": true,
+      "scope": "User",
+      "dependencies": [
+        "git"
+      ],
+      "probe": {
+        "kind": "winget",
+        "arguments": {
+          "package_id": "GitHub.cli"
+        }
+      },
+      "parameters": {
+        "package_id": "GitHub.cli",
+        "version": "2.108.0"
+      }
+    },
+    {
+      "id": "raspberry-pi-imager",
+      "title": "Raspberry Pi Imager",
+      "adapter": "winget",
+      "required": false,
+      "scope": "User",
+      "dependencies": [],
+      "probe": {
+        "kind": "winget",
+        "arguments": {
+          "package_id": "RaspberryPiFoundation.RaspberryPiImager"
+        }
+      },
+      "parameters": {
+        "package_id": "RaspberryPiFoundation.RaspberryPiImager",
+        "version": "2.1.0"
+      }
+    },
+    {
+      "id": "phoenix-tuner-x",
+      "title": "Phoenix Tuner X",
+      "adapter": "winget",
+      "required": false,
+      "scope": "User",
+      "dependencies": [],
+      "probe": {
+        "kind": "winget",
+        "arguments": {
+          "package_id": "9NVV4PWDW27Z"
+        }
+      },
+      "parameters": {
+        "package_id": "9NVV4PWDW27Z"
+      }
+    },
+    {
+      "id": "pathplanner",
+      "title": "PathPlanner",
+      "adapter": "winget",
+      "required": false,
+      "scope": "User",
+      "dependencies": [],
+      "probe": {
+        "kind": "winget",
+        "arguments": {
+          "package_id": "9NQBKB5DW909"
+        }
+      },
+      "parameters": {
+        "package_id": "9NQBKB5DW909"
+      }
+    }
+  ],
+  "assets": [],
+  "distribution": {
+    "url": "https://github.com/nick-mcgill/frc-software-updater/releases/latest/download/2027-manifest.json",
+    "sha256": "e323f80e7ca0ab23f08abf706e5aaf20eb6ca32ed381702aaab325773effa5ae",
+    "signature_hex": "570f2b114143bfcfd440eea848818bf5ee65a74776d936b61bf6824102179e57e74248dfaf650dc95910ae38e3f71597ef15005704f45b0a821b554326f74409",
+    "public_key_hex": "0edc8dd4cccb41644f10bbe739b13aba37288bc2ac0ff1e141da978fd68f3e78",
+    "public_key_id": "2027-manifest-primary",
+    "previous_sha256": [],
+    "minimum_season": 2027,
+    "etag": null,
+    "stale_ttl_seconds": 86400,
+    "allow_downgrade": false
+  }
+}

@@ -1,0 +1,58 @@
+name: Publish signed manifest release
+
+on:
+  release:
+    types:
+      - published
+
+permissions:
+  contents: write
+
+jobs:
+  publish-manifest:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust
+        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
+        with:
+          cache: false
+
+      - name: Require manifest signing key
+        shell: pwsh
+        env:
+          FRC_MANIFEST_SIGNING_KEY_HEX: ${{ secrets.FRC_MANIFEST_SIGNING_KEY_HEX }}
+        run: |
+          if (-not $env:FRC_MANIFEST_SIGNING_KEY_HEX) {
+            throw "FRC_MANIFEST_SIGNING_KEY_HEX is not configured"
+          }
+
+      - name: Validate and sign manifest
+        shell: pwsh
+        env:
+          FRC_MANIFEST_SIGNING_KEY_HEX: ${{ secrets.FRC_MANIFEST_SIGNING_KEY_HEX }}
+        run: |
+          cargo run -p installer-cli -- --validate-manifest --manifest assets/2027-manifest.json
+          cargo run -p installer-cli -- --sign-manifest assets/2027-manifest.json
+
+      - name: Create release metadata
+        shell: pwsh
+        run: |
+          $manifest = Get-Content -Raw assets/2027-manifest.json | ConvertFrom-Json
+          $sha = $manifest.distribution.sha256
+          if (-not $sha) { throw "Signed manifest distribution SHA-256 is missing" }
+          Set-Content -Path assets/2027-manifest.json.sha256 -NoNewline -Value $sha
+
+      - name: Upload manifest release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release upload "${{ github.event.release.tag_name }}" `
+            assets/2027-manifest.json `
+            assets/2027-manifest.json.sha256 `
+            assets/manifest-public-key.hex `
+            --clobber

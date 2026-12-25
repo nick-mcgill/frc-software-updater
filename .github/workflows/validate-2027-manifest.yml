@@ -1,0 +1,43 @@
+name: Validate 2027 manifest
+
+on:
+  pull_request:
+    paths:
+      - "assets/2027-manifest.json"
+      - "crates/installer-core/**"
+      - "crates/installer-cli/**"
+  push:
+    branches:
+      - main
+    paths:
+      - "assets/2027-manifest.json"
+      - "crates/installer-core/**"
+      - "crates/installer-cli/**"
+
+jobs:
+  validate-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust
+        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
+        with:
+          cache: false
+
+      - name: Update WinGet sources
+        shell: pwsh
+        run: |
+          winget source update
+          winget source list
+
+      - name: Build validator
+        run: cargo build -p installer-cli
+
+      - name: Validate manifest package scopes
+        shell: pwsh
+        run: |
+          cargo run -p installer-cli -- --validate-manifest --manifest assets/2027-manifest.json
+

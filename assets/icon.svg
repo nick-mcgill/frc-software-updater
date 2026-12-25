@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title description">
+  <title id="title">FRC Software Updater</title>
+  <desc id="description">A blue rounded shield with a white update gear and green check mark.</desc>
+  <rect width="1024" height="1024" rx="220" fill="#1454A3"/>
+  <path d="M512 122l270 102v238c0 196-110 353-270 440-160-87-270-244-270-440V224z"
+        fill="#FFFFFF" opacity="0.98"/>
+  <path d="M512 174l218 82v206c0 158-82 291-218 369-136-78-218-211-218-369V256z"
+        fill="#1454A3"/>
+  <g fill="#FFFFFF" transform="translate(512 500)">
+    <circle r="126"/>
+    <rect x="-58" y="-238" width="116" height="112" rx="18"/>
+    <rect x="-58" y="126" width="116" height="112" rx="18"/>
+    <rect x="126" y="-58" width="112" height="116" rx="18"/>
+    <rect x="-238" y="-58" width="112" height="116" rx="18"/>
+    <rect x="-58" y="-238" width="116" height="112" rx="18" transform="rotate(45)"/>
+    <rect x="-58" y="126" width="116" height="112" rx="18" transform="rotate(45)"/>
+    <rect x="126" y="-58" width="112" height="116" rx="18" transform="rotate(45)"/>
+    <rect x="-238" y="-58" width="112" height="116" rx="18" transform="rotate(45)"/>
+  </g>
+  <circle cx="512" cy="500" r="72" fill="#1454A3"/>
+  <path d="M388 500l74 74 174-174" fill="none" stroke="#58B46E"
+        stroke-width="82" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="790" cy="790" r="104" fill="#58B46E" stroke="#FFFFFF" stroke-width="34"/>
+  <path d="M751 790l28 28 50-58" fill="none" stroke="#FFFFFF"
+        stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
