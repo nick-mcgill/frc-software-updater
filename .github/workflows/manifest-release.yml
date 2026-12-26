@@ -1,9 +1,9 @@
 name: Publish signed manifest release
 
 on:
-  release:
-    types:
-      - published
+  push:
+    tags:
+      - "v*"
 
 permissions:
   contents: write
@@ -51,7 +51,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          gh release upload "${{ github.event.release.tag_name }}" `
+          $tag = "${{ github.ref_name }}"
+          gh release upload "$tag" `
             assets/2027-manifest.json `
             assets/2027-manifest.json.sha256 `
             assets/manifest-public-key.hex `
