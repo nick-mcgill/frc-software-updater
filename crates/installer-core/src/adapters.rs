@@ -320,7 +320,7 @@ pub fn reinstall_winget(package: &Package) -> Result<(), String> {
     apply_winget(package)
 }
 
-pub fn uninstall_winget_manual(package: &Package) -> Result<(), String> {
+pub fn uninstall_winget_interactive(package: &Package) -> Result<(), String> {
     let status = validate_winget_target(package)?;
     let package_id = package_id(package)?;
     let desired_scope = choose_execution_scope(status, &package.scope)?;
@@ -345,12 +345,12 @@ pub fn uninstall_winget_manual(package: &Package) -> Result<(), String> {
     }
 }
 
-pub fn reinstall_winget_manual(package: &Package) -> Result<(), String> {
-    uninstall_winget_manual(package)?;
-    apply_winget_manual(package)
+pub fn reinstall_winget_interactive(package: &Package) -> Result<(), String> {
+    uninstall_winget_interactive(package)?;
+    apply_winget_interactive(package)
 }
 
-pub fn apply_winget_manual(package: &Package) -> Result<(), String> {
+pub fn apply_winget_interactive(package: &Package) -> Result<(), String> {
     let status = validate_winget_target(package)?;
     let package_id = package_id(package)?;
     let desired_scope = choose_execution_scope(status.clone(), &package.scope)?;

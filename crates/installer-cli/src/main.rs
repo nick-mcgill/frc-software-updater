@@ -44,8 +44,8 @@ struct Cli {
     result_json: Option<PathBuf>,
     #[arg(long)]
     machine_scope: bool,
-    #[arg(long)]
-    manual: bool,
+    #[arg(long, alias = "manual")]
+    interactive: bool,
     #[arg(long)]
     fetch_manifest: Option<String>,
     #[arg(long)]
@@ -256,7 +256,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ModeArg::Reinstall => RunMode::Reinstall,
                 ModeArg::Uninstall => RunMode::Uninstall,
             },
-            manual: cli.manual,
+            interactive: cli.interactive,
             steps,
         };
         state.save()?;

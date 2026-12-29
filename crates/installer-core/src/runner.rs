@@ -3,8 +3,15 @@ use crate::elevation;
 use crate::manifest;
 use crate::model::Manifest;
 use crate::model::Scope;
+use crate::preflight;
+use crate::redaction;
 use crate::state::{RunMode, RunState, StepStatus};
 use crate::vendor;
+
+fn emit_log(state: &mut RunState, progress: &mut impl FnMut(String), message: String) {
+    let redacted = state.push_log(message);
+    progress(redacted);
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum PlanError {
@@ -51,6 +58,26 @@ pub fn execute_run_with_scope_and_progress(
     scope_override: Option<Scope>,
     mut progress: impl FnMut(String),
 ) -> Result<RunState, String> {
+    let reboot_before = if dry_run {
+        preflight::PendingRebootStatus {
+            pending: false,
+            reasons: Vec::new(),
+        }
+    } else {
+        let status = preflight::detect_pending_reboot();
+        if status.pending {
+            emit_log(
+                &mut state,
+                &mut progress,
+                format!(
+                    "[PREFLIGHT] Pending reboot detected before operations: {}",
+                    status.reasons.join(", ")
+                ),
+            );
+        }
+        status
+    };
+
     for package_id in package_order {
         let Some(package) = manifest
             .packages
@@ -77,8 +104,7 @@ pub fn execute_run_with_scope_and_progress(
             step.status = StepStatus::Completed;
             step.message = Some("not installed; excluded by selected mode".to_string());
             let message = format!("[SKIP] {}: not installed", package.title);
-            progress(message.clone());
-            state.log.push(message);
+            emit_log(&mut state, &mut progress, message);
             continue;
         }
         if dry_run {
@@ -100,8 +126,7 @@ pub fn execute_run_with_scope_and_progress(
                 package.title,
                 step.message.as_deref().unwrap_or_default()
             );
-            progress(message.clone());
-            state.log.push(message);
+            emit_log(&mut state, &mut progress, message);
             state.save().map_err(|error| error.to_string())?;
             continue;
         }
@@ -111,8 +136,8 @@ pub fn execute_run_with_scope_and_progress(
 
         if matches!(state.mode, RunMode::Uninstall) {
             if package.adapter == "winget" {
-                let result = if state.manual {
-                    adapters::uninstall_winget_manual(package)
+                let result = if state.interactive {
+                    adapters::uninstall_winget_interactive(package)
                 } else {
                     adapters::uninstall_winget(package)
                 };
@@ -122,16 +147,15 @@ pub fn execute_run_with_scope_and_progress(
                         step.status = StepStatus::Completed;
                         step.message = Some("uninstalled".to_string());
                         let message = format!("[FINISH] {}: uninstalled", package.title);
-                        progress(message.clone());
-                        state.log.push(message);
+                        emit_log(&mut state, &mut progress, message);
                     }
                     Err(error) => {
+                        let safe_error = redaction::redact_secrets(&error);
                         let step = state.steps.get_mut(package_id).unwrap();
                         step.status = StepStatus::Failed;
-                        step.message = Some(error.clone());
-                        let message = format!("[FAULT] {}: {}", package.title, error);
-                        progress(message.clone());
-                        state.log.push(message);
+                        step.message = Some(safe_error.clone());
+                        let message = format!("[FAULT] {}: {}", package.title, safe_error);
+                        emit_log(&mut state, &mut progress, message);
                     }
                 }
                 state.save().map_err(|error| error.to_string())?;
@@ -141,8 +165,8 @@ pub fn execute_run_with_scope_and_progress(
 
         if matches!(state.mode, RunMode::Reinstall) {
             if package.adapter == "winget" {
-                let result = if state.manual {
-                    adapters::reinstall_winget_manual(package)
+                let result = if state.interactive {
+                    adapters::reinstall_winget_interactive(package)
                 } else {
                     adapters::reinstall_winget(package)
                 };
@@ -152,16 +176,15 @@ pub fn execute_run_with_scope_and_progress(
                         step.status = StepStatus::Completed;
                         step.message = Some("reinstalled".to_string());
                         let message = format!("[FINISH] {}: reinstalled", package.title);
-                        progress(message.clone());
-                        state.log.push(message);
+                        emit_log(&mut state, &mut progress, message);
                     }
                     Err(error) => {
+                        let safe_error = redaction::redact_secrets(&error);
                         let step = state.steps.get_mut(package_id).unwrap();
                         step.status = StepStatus::Failed;
-                        step.message = Some(error.clone());
-                        let message = format!("[FAULT] {}: {}", package.title, error);
-                        progress(message.clone());
-                        state.log.push(message);
+                        step.message = Some(safe_error.clone());
+                        let message = format!("[FAULT] {}: {}", package.title, safe_error);
+                        emit_log(&mut state, &mut progress, message);
                     }
                 }
                 state.save().map_err(|error| error.to_string())?;
@@ -174,8 +197,7 @@ pub fn execute_run_with_scope_and_progress(
         step.message = None;
         state.save().map_err(|error| error.to_string())?;
         let start_message = format!("[START] {}", package.title);
-        progress(start_message.clone());
-        state.log.push(start_message);
+        emit_log(&mut state, &mut progress, start_message);
         state.save().map_err(|error| error.to_string())?;
 
         let mut effective_package = package.clone();
@@ -195,12 +217,10 @@ pub fn execute_run_with_scope_and_progress(
                         "[VALIDATED] {}: already at target version and scope",
                         package.title
                     );
-                    progress(finish_message.clone());
-                    state.log.push(finish_message);
+                    emit_log(&mut state, &mut progress, finish_message);
                     let finish_message =
                         format!("[SKIP] {}: current - no changes required", package.title);
-                    progress(finish_message.clone());
-                    state.log.push(finish_message);
+                    emit_log(&mut state, &mut progress, finish_message);
                     state.save().map_err(|error| error.to_string())?;
                     continue;
                 }
@@ -209,51 +229,70 @@ pub fn execute_run_with_scope_and_progress(
                         "[VALIDATED] {}: target version differs; upgrade required",
                         package.title
                     );
-                    progress(message.clone());
-                    state.log.push(message);
+                    emit_log(&mut state, &mut progress, message);
                 }
                 Ok(adapters::TargetValidation::Missing) => {
                     let message = format!(
                         "[VALIDATED] {}: not installed; fresh install required",
                         package.title
                     );
-                    progress(message.clone());
-                    state.log.push(message);
+                    emit_log(&mut state, &mut progress, message);
                 }
                 Err(error) => {
+                    let safe_error = redaction::redact_secrets(&error);
                     let step = state.steps.get_mut(package_id).unwrap();
                     step.status = StepStatus::Failed;
-                    step.message = Some(error.clone());
-                    let fault_message = format!("[FAULT] {}: {}", package.title, error);
-                    progress(fault_message.clone());
-                    state.log.push(fault_message);
+                    step.message = Some(safe_error.clone());
+                    let fault_message = format!("[FAULT] {}: {}", package.title, safe_error);
+                    emit_log(&mut state, &mut progress, fault_message);
                     state.save().map_err(|save_error| save_error.to_string())?;
                     continue;
                 }
             }
         }
 
+        let mut vendor_needs_reboot = false;
         let apply_result =
             if matches!(effective_package.scope, Scope::Machine) && !elevation::is_elevated() {
                 elevation::run_machine_package(&effective_package)
             } else if package.adapter == "winget" {
-                if state.manual {
-                    adapters::apply_winget_manual(&effective_package)
+                if state.interactive {
+                    adapters::apply_winget_interactive(&effective_package)
                 } else {
                     adapters::apply_winget(&effective_package)
                 }
             } else {
-                vendor::apply(package).map(|vendor_status| match vendor_status {
-                    vendor::VendorStatus::NeedsReboot => {
-                        state.steps.get_mut(package_id).unwrap().status = StepStatus::NeedsReboot;
+                vendor::apply(package).map(|vendor_status| {
+                    if matches!(vendor_status, vendor::VendorStatus::NeedsReboot) {
+                        vendor_needs_reboot = true;
                     }
-                    vendor::VendorStatus::Installed => {}
-                    _ => {}
                 })
             };
 
         match apply_result {
             Ok(()) => {
+                let reboot_after = preflight::detect_pending_reboot();
+                let new_reboot_flag = reboot_after.pending && !reboot_before.pending;
+                if vendor_needs_reboot || new_reboot_flag {
+                    let detail = if new_reboot_flag {
+                        format!(
+                            "reboot required before continuation ({})",
+                            reboot_after.reasons.join(", ")
+                        )
+                    } else {
+                        "vendor adapter reported reboot required before continuation".to_string()
+                    };
+                    let step = state.steps.get_mut(package_id).unwrap();
+                    step.status = StepStatus::NeedsReboot;
+                    step.message = Some(detail.clone());
+                    emit_log(
+                        &mut state,
+                        &mut progress,
+                        format!("[VALIDATED] {}: {}", package.title, detail),
+                    );
+                    state.save().map_err(|error| error.to_string())?;
+                    break;
+                }
                 let step = state.steps.get_mut(package_id).unwrap();
                 step.status = StepStatus::Completed;
                 step.message = match adapters::probe_winget(package) {
@@ -264,20 +303,19 @@ pub fn execute_run_with_scope_and_progress(
                     Some(detail) => format!("[FINISH] {}: {}", package.title, detail),
                     None => format!("[FINISH] {}: completed", package.title),
                 };
-                progress(finish_message.clone());
-                state.log.push(finish_message);
+                emit_log(&mut state, &mut progress, finish_message);
             }
             Err(error) => {
+                let safe_error = redaction::redact_secrets(&error);
                 let step = state.steps.get_mut(package_id).unwrap();
                 step.status = StepStatus::Failed;
-                step.message = Some(error);
+                step.message = Some(safe_error);
                 let fault_message = format!(
                     "[FAULT] {}: {}",
                     package.title,
                     step.message.as_deref().unwrap_or("operation failed")
                 );
-                progress(fault_message.clone());
-                state.log.push(fault_message);
+                emit_log(&mut state, &mut progress, fault_message);
             }
         }
         state.save().map_err(|error| error.to_string())?;

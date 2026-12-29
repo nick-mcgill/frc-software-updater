@@ -115,8 +115,9 @@ The GUI and CLI support:
 `Dry run` is enabled by default. It emits a package plan without changing the
 system. The execute button is blue for dry-run and green for real execution.
 
-The `Manual` checkbox disables silent WinGet arguments and preserves interactive
-installer behavior. It may prompt the user for package agreements or installer options.
+The `Interactive` checkbox omits WinGet agreement acceptance flags and exposes
+interactive installer UI instead of running silently. It currently applies to
+WinGet packages only; existing user/machine scope is still preserved.
 
 ## Scope behavior
 

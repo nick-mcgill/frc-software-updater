@@ -1,4 +1,5 @@
 use crate::model::Package;
+use crate::redaction;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::Path;
@@ -72,7 +73,10 @@ pub fn run_machine_package(package: &Package) -> Result<(), String> {
         if detail.trim().is_empty() {
             return Err("elevation was cancelled or denied".to_string());
         }
-        return Err(format!("elevation failed: {}", detail.trim()));
+        return Err(format!(
+            "elevation failed: {}",
+            redaction::redact_secrets(detail.trim())
+        ));
     }
 
     let deadline = Instant::now() + Duration::from_secs(60 * 30);
@@ -107,7 +111,7 @@ pub fn execute_elevated_request(package_path: &Path, result_path: &Path) -> Resu
             },
             Err(error) => ElevatedResult {
                 success: false,
-                message: error,
+                message: redaction::redact_secrets(&error),
             },
         },
         _ => match crate::vendor::apply(&package) {
@@ -117,7 +121,7 @@ pub fn execute_elevated_request(package_path: &Path, result_path: &Path) -> Resu
             },
             Err(error) => ElevatedResult {
                 success: false,
-                message: error,
+                message: redaction::redact_secrets(&error),
             },
         },
     };

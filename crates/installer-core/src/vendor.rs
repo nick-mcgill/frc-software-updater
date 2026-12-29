@@ -1,15 +1,105 @@
 use crate::model::Package;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum VendorStatus {
     Installed,
     Missing,
     Unknown,
     NeedsReboot,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RebootOutcome {
+    NotRequired,
+    Required,
+    Initiated,
+    Unknown,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RetryPolicy {
+    pub max_attempts: u32,
+    pub backoff_ms: u64,
+}
+
+impl Default for RetryPolicy {
+    fn default() -> Self {
+        Self {
+            max_attempts: 2,
+            backoff_ms: 1500,
+        }
+    }
+}
+
+impl RetryPolicy {
+    pub fn validate(&self) -> Result<(), String> {
+        if self.max_attempts == 0 {
+            return Err("retry policy max_attempts must be at least 1".to_string());
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TimeoutPolicy {
+    pub download_timeout_secs: u64,
+    pub install_timeout_secs: u64,
+}
+
+impl Default for TimeoutPolicy {
+    fn default() -> Self {
+        Self {
+            download_timeout_secs: 600,
+            install_timeout_secs: 1800,
+        }
+    }
+}
+
+impl TimeoutPolicy {
+    pub fn validate(&self) -> Result<(), String> {
+        if self.download_timeout_secs == 0 || self.install_timeout_secs == 0 {
+            return Err("timeout policy durations must be greater than 0".to_string());
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VendorProcessResult {
+    pub exit_code: Option<i32>,
+    pub stdout: String,
+    pub stderr: String,
+    pub timed_out: bool,
+}
+
+impl VendorProcessResult {
+    /// Classifies standard Windows Installer / vendor exit codes into a reboot outcome.
+    /// 3010 = ERROR_SUCCESS_REBOOT_REQUIRED, 1641 = ERROR_SUCCESS_REBOOT_INITIATED.
+    pub fn classify_reboot_outcome(&self) -> RebootOutcome {
+        if self.timed_out {
+            return RebootOutcome::Unknown;
+        }
+        match self.exit_code {
+            Some(0) => RebootOutcome::NotRequired,
+            Some(3010) => RebootOutcome::Required,
+            Some(1641) => RebootOutcome::Initiated,
+            Some(_) => RebootOutcome::Unknown,
+            None => RebootOutcome::Unknown,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VendorExecutionOutcome {
+    pub status: VendorStatus,
+    pub reboot: RebootOutcome,
+    pub attempts: u32,
+    pub process: Option<VendorProcessResult>,
 }
 
 fn parameter_text<'a>(package: &'a Package, name: &str) -> Result<&'a str, String> {
@@ -275,5 +365,63 @@ mod tests {
     #[test]
     fn missing_vendor_executable_is_missing() {
         assert_eq!(probe(&package("direct")), VendorStatus::Missing);
+    }
+
+    #[test]
+    fn validates_retry_and_timeout_policies() {
+        assert!(RetryPolicy::default().validate().is_ok());
+        assert!(
+            RetryPolicy {
+                max_attempts: 0,
+                backoff_ms: 0,
+            }
+            .validate()
+            .is_err()
+        );
+        assert!(TimeoutPolicy::default().validate().is_ok());
+        assert!(
+            TimeoutPolicy {
+                download_timeout_secs: 0,
+                install_timeout_secs: 60,
+            }
+            .validate()
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn classifies_vendor_exit_codes_for_reboot_outcome() {
+        let ok = VendorProcessResult {
+            exit_code: Some(0),
+            stdout: String::new(),
+            stderr: String::new(),
+            timed_out: false,
+        };
+        assert_eq!(ok.classify_reboot_outcome(), RebootOutcome::NotRequired);
+
+        let reboot_required = VendorProcessResult {
+            exit_code: Some(3010),
+            ..ok.clone()
+        };
+        assert_eq!(
+            reboot_required.classify_reboot_outcome(),
+            RebootOutcome::Required
+        );
+
+        let reboot_initiated = VendorProcessResult {
+            exit_code: Some(1641),
+            ..ok.clone()
+        };
+        assert_eq!(
+            reboot_initiated.classify_reboot_outcome(),
+            RebootOutcome::Initiated
+        );
+
+        let timed_out = VendorProcessResult {
+            exit_code: Some(0),
+            timed_out: true,
+            ..ok
+        };
+        assert_eq!(timed_out.classify_reboot_outcome(), RebootOutcome::Unknown);
     }
 }

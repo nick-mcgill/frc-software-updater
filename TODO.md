@@ -12,7 +12,7 @@
 - [x] Native egui GUI with manifest browser
 - [x] Required and optional package selection
 - [x] Install/Update, Reinstall, and Uninstall modes
-- [x] Manual WinGet operation option
+- [x] Interactive WinGet operation option
 - [x] Dry-run preview mode
 - [x] User/machine scope preservation
 - [x] Target version and scope validation
@@ -50,7 +50,7 @@
 - [ ] Complete WPILib ISO download, dynamic mount, installer discovery, and dismount
 - [ ] Complete REV Hardware Client 2 supported WinGet/direct package flow
 - [ ] Add typed direct-installer registry/file probes
-- [ ] Add vendor retry, timeout, process result, and reboot outcome contracts
+- [x] Add vendor retry, timeout, process result, and reboot outcome contracts
 - [ ] Add vendor-specific clean-VM fixtures
 - [ ] Add game manual PDF download/cache adapter
 - [ ] Add other offline asset download and ETag verification
@@ -59,7 +59,7 @@
 
 - [ ] Expand baseline packages into the complete vendor/software matrix
 - [ ] Validate Store package availability and scope in the Windows runner
-- [ ] Add OS build, disk space, pending reboot, and network preflight checks
+- [x] Add OS build, disk space, pending reboot, and network preflight checks
 - [ ] Add bounded retry and cancellation behavior
 - [ ] Add machine-scope elevation coverage for all adapters
 - [ ] Add elevation timeout/cancellation cleanup tests
@@ -67,14 +67,14 @@
 
 ### Shared-laptop Git and authentication
 
-- [ ] Add session fallback Git identity handling
-- [ ] Support `GIT_USER_NAME` and `GIT_USER_EMAIL`
-- [ ] Support `GITHUB_USER_NAME` and `GITHUB_USER_EMAIL`
-- [ ] Add GitHub CLI session/auth status checks
+- [x] Add session fallback Git identity handling
+- [x] Support `GIT_USER_NAME` and `GIT_USER_EMAIL`
+- [x] Support `GITHUB_USER_NAME` and `GITHUB_USER_EMAIL`
+- [x] Add GitHub CLI session/auth status checks
 - [ ] Register logoff/shutdown cleanup task
 - [ ] Clear supported Git credentials and temporary SSH state on logoff/shutdown
 - [ ] Add opt-in cleanup verification in the GUI
-- [ ] Redact tokens and credentials from logs
+- [x] Redact tokens and credentials from logs
 
 ### Opt-in cleanup
 
@@ -88,7 +88,7 @@
 
 ### Reboot and resume
 
-- [ ] Detect pending reboot flags before and after operations
+- [x] Detect pending reboot flags before and after operations
 - [ ] Persist reboot/resume state for each package
 - [ ] Stop the DAG before a required reboot
 - [ ] Resume only incomplete packages after reboot
@@ -118,14 +118,14 @@
 
 ### GUI and CLI enhancements
 
-- [ ] Add package search/filter
+- [x] Add package search/filter
 - [ ] Add per-package adapter detail
 - [ ] Add package descriptions and publisher links
 - [ ] Add target/installed version and scope cache timestamps
 - [ ] Add cancellation and bounded retry controls
 - [ ] Add desktop notifications for completion/fault
-- [ ] Add a log severity filter
-- [ ] Add a clear-log action
+- [x] Add a log severity filter
+- [x] Add a clear-log action
 - [ ] Add run-history browsing
 - [ ] Add run-state resume from the GUI
 - [ ] Add machine-scope toggle confirmation and elevation explanation

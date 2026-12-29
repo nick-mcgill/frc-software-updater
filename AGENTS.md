@@ -35,13 +35,13 @@ cargo run -p installer-app
 - User-scope manifests require a WinGet CI scope validation.
 - Preserve existing user or machine scope.
 - Use user scope only for fresh installs unless machine scope is explicitly requested.
-- Manual mode may omit silent and acceptance flags and must expose the installer UI.
+- Interactive mode may omit silent and acceptance flags and must expose the installer UI.
 - Do not treat an "upgrade" failure with an empty stderr as a fault-free success.
 
 ## UI rules
 
 - Use non-destructive actions as the default.
-- Mode and Manual must not change execute-button color.
+- Mode and Interactive must not change execute-button color.
 - Dry-run execution is blue; real execution is green.
 - Status text must not depend on color alone.
 - Matrix text is single-line and scrollable.
@@ -56,7 +56,7 @@ Add focused tests for:
 - Scope preservation
 - Target/current version behavior
 - Reinstall/uninstall installed-package filtering
-- Manual versus silent WinGet arguments
+- Interactive versus silent WinGet arguments
 - Elevation request/result serialization
 - Download SHA-256 validation
 - WCAG contrast ratios

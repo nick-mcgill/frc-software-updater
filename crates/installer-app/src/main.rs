@@ -38,6 +38,59 @@ fn status_header_tooltip() -> &'static str {
     "Checking: probe in progress\nAvailable: package is not installed but is available\nCurrent: target version and scope match; no changes are required\nInstalled: package is installed but target details need checking\nUnknown: status could not be determined\nNeedsReboot: reboot is required before continuation"
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum LogSeverityFilter {
+    #[default]
+    All,
+    Faults,
+    WarningsAndSkips,
+    Progress,
+}
+
+impl LogSeverityFilter {
+    fn label(self) -> &'static str {
+        match self {
+            Self::All => "All",
+            Self::Faults => "Faults",
+            Self::WarningsAndSkips => "Skips/Warnings",
+            Self::Progress => "Progress",
+        }
+    }
+}
+
+fn package_matches_filter(package: &installer_core::model::Package, query: &str) -> bool {
+    let trimmed = query.trim();
+    if trimmed.is_empty() {
+        return true;
+    }
+    let needle = trimmed.to_ascii_lowercase();
+    package.title.to_ascii_lowercase().contains(&needle)
+        || package.id.to_ascii_lowercase().contains(&needle)
+        || package.adapter.to_ascii_lowercase().contains(&needle)
+}
+
+fn log_matches_filter(line: &str, filter: LogSeverityFilter) -> bool {
+    match filter {
+        LogSeverityFilter::All => true,
+        LogSeverityFilter::Faults => {
+            line.contains("[FAULT]") || line.contains("[ERROR]") || line.contains("error:")
+        }
+        LogSeverityFilter::WarningsAndSkips => {
+            line.contains("[SKIP]")
+                || line.contains("[WARN]")
+                || line.to_ascii_lowercase().contains("reboot")
+        }
+        LogSeverityFilter::Progress => {
+            line.contains("[START]")
+                || line.contains("[VALIDATED]")
+                || line.contains("[FINISH]")
+                || line.contains("[END]")
+                || line.contains("[DRY-RUN]")
+                || line.contains("[PREFLIGHT]")
+        }
+    }
+}
+
 enum WorkerMessage {
     Finished(RunState),
     Failed(String),
@@ -65,7 +118,9 @@ struct InstallerApp {
     status_receiver: Option<Receiver<WorkerMessage>>,
     installed_versions: BTreeMap<String, String>,
     mode: RunMode,
-    manual: bool,
+    interactive: bool,
+    package_search: String,
+    log_filter: LogSeverityFilter,
 }
 
 impl Default for InstallerApp {
@@ -87,7 +142,9 @@ impl Default for InstallerApp {
             status_receiver: None,
             installed_versions: BTreeMap::new(),
             mode: RunMode::InstallUpdate,
-            manual: false,
+            interactive: false,
+            package_search: String::new(),
+            log_filter: LogSeverityFilter::All,
         };
         app.load_manifest();
         app
@@ -96,7 +153,8 @@ impl Default for InstallerApp {
 
 impl InstallerApp {
     fn log(&mut self, message: impl Into<String>) {
-        self.log.push(message.into());
+        let message = installer_core::redaction::redact_secrets(&message.into());
+        self.log.push(message);
     }
 
     fn export_log(&mut self) {
@@ -239,7 +297,7 @@ impl InstallerApp {
             selected_packages: package_order.clone(),
             log: Vec::new(),
             mode: self.mode.clone(),
-            manual: self.manual,
+            interactive: self.interactive,
             steps,
         };
 
@@ -263,12 +321,23 @@ impl InstallerApp {
             RunMode::Reinstall => "Reinstall",
             RunMode::Uninstall => "Uninstall",
         };
+        let interactive_text = if dry_run {
+            if state.interactive {
+                "inactive (dry run; enabled for real runs)"
+            } else {
+                "inactive (dry run)"
+            }
+        } else if state.interactive {
+            "enabled"
+        } else {
+            "disabled"
+        };
         self.log(format!(
-            "Started run {} | Mode: {} | Dry run: {} | Manual: {} | Machine scope: {}",
+            "Started run {} | Mode: {} | Dry run: {} | Interactive: {} | Machine scope: {}",
             state.run_id,
             mode_name,
             if dry_run { "enabled" } else { "disabled" },
-            if state.manual { "enabled" } else { "disabled" },
+            interactive_text,
             if self.force_machine_scope {
                 "enabled"
             } else {
@@ -444,7 +513,17 @@ impl eframe::App for InstallerApp {
                         }
                     });
                 ui.checkbox(&mut self.dry_run, "Dry run");
-                ui.checkbox(&mut self.manual, "Manual");
+                let interactive_tooltip = if self.dry_run {
+                    "Inactive during dry run because no installers are executed. Your selection is preserved for real runs."
+                } else {
+                    "Show WinGet prompts and installer UI instead of automatically accepting agreements. Applies to WinGet packages only; existing user/machine scope is still preserved."
+                };
+                ui.add_enabled(
+                    !self.dry_run,
+                    egui::Checkbox::new(&mut self.interactive, "Interactive"),
+                )
+                .on_hover_text(interactive_tooltip)
+                .on_disabled_hover_text(interactive_tooltip);
                 if ui
                     .add_enabled(!self.busy && !self.status_busy, egui::Button::new("Refresh"))
                     .clicked()
@@ -505,7 +584,19 @@ impl eframe::App for InstallerApp {
             ui.label("Existing package scopes are preserved; this toggle applies to fresh installs only.");
 
             ui.separator();
-            ui.label("Install matrix");
+            ui.horizontal(|ui| {
+                ui.label("Install matrix");
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if !self.package_search.is_empty() && ui.button("Clear").clicked() {
+                        self.package_search.clear();
+                    }
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.package_search)
+                            .hint_text("Search packages...")
+                            .desired_width(180.0),
+                    );
+                });
+            });
             egui::ScrollArea::both()
                 .id_salt("install_matrix")
                 .min_scrolled_height(170.0)
@@ -539,7 +630,13 @@ impl eframe::App for InstallerApp {
                     ui.strong("Source");
                     ui.end_row();
                     if let Some(manifest) = &self.manifest {
-                        for package in &manifest.packages {
+                        let mut matched_count = 0usize;
+                        for package in manifest
+                            .packages
+                            .iter()
+                            .filter(|package| package_matches_filter(package, &self.package_search))
+                        {
+                            matched_count += 1;
                             let mut selected = self.selected_packages.contains(&package.id);
                             let status_for_selection = self.package_status
                                 .iter()
@@ -659,6 +756,11 @@ impl eframe::App for InstallerApp {
                             ui.label(&package.adapter);
                             ui.end_row();
                         }
+                        if matched_count == 0 {
+                            ui.label("");
+                            ui.label("No packages match the current filter.");
+                            ui.end_row();
+                        }
                     }
                         });
                 });
@@ -666,6 +768,18 @@ impl eframe::App for InstallerApp {
             ui.separator();
             ui.horizontal(|ui| {
                 ui.label("Log");
+                egui::ComboBox::from_id_salt("log_severity_filter")
+                    .selected_text(self.log_filter.label())
+                    .show_ui(ui, |ui| {
+                        for option in [
+                            LogSeverityFilter::All,
+                            LogSeverityFilter::Faults,
+                            LogSeverityFilter::WarningsAndSkips,
+                            LogSeverityFilter::Progress,
+                        ] {
+                            ui.selectable_value(&mut self.log_filter, option, option.label());
+                        }
+                    });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.button("Export").clicked() {
                         self.export_log();
@@ -674,6 +788,10 @@ impl eframe::App for InstallerApp {
                         let text = self.log.join("\n");
                         ctx.copy_text(text);
                         self.log("[LOG] Log copied to clipboard".to_string());
+                    }
+                    if ui.button("Clear").clicked() {
+                        self.log.clear();
+                        self.log.push("[LOG] Log cleared.".to_string());
                     }
                 });
             });
@@ -685,7 +803,11 @@ impl eframe::App for InstallerApp {
                 .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
                 .stick_to_bottom(true)
                 .show(ui, |ui| {
-                    for line in &self.log {
+                    for line in self
+                        .log
+                        .iter()
+                        .filter(|line| log_matches_filter(line, self.log_filter))
+                    {
                         ui.label(line);
                     }
                 });
@@ -830,5 +952,59 @@ mod wcag_tests {
         for foreground in colors {
             assert!(contrast(foreground, background) >= 4.5);
         }
+    }
+
+    #[test]
+    fn package_filter_matches_title_id_and_adapter_case_insensitively() {
+        let package = installer_core::model::Package {
+            id: "wpilib-2027".to_string(),
+            title: "WPILib Tools".to_string(),
+            adapter: "wpilib".to_string(),
+            required: true,
+            scope: installer_core::model::Scope::Machine,
+            dependencies: vec![],
+            probe: None,
+            parameters: Default::default(),
+        };
+
+        assert!(package_matches_filter(&package, ""));
+        assert!(package_matches_filter(&package, "   "));
+        assert!(package_matches_filter(&package, "tools"));
+        assert!(package_matches_filter(&package, "WPILIB-2027"));
+        assert!(package_matches_filter(&package, "WPILib"));
+        assert!(!package_matches_filter(&package, "phoenix"));
+    }
+
+    #[test]
+    fn log_filter_classifies_severity_correctly() {
+        assert!(log_matches_filter("Ready.", LogSeverityFilter::All));
+        assert!(log_matches_filter(
+            "[FAULT] Git: failed",
+            LogSeverityFilter::Faults
+        ));
+        assert!(!log_matches_filter(
+            "[FINISH] Git: completed",
+            LogSeverityFilter::Faults
+        ));
+        assert!(log_matches_filter(
+            "[SKIP] Git: current",
+            LogSeverityFilter::WarningsAndSkips
+        ));
+        assert!(log_matches_filter(
+            "[PREFLIGHT] Pending reboot detected",
+            LogSeverityFilter::WarningsAndSkips
+        ));
+        assert!(log_matches_filter(
+            "[START] WPILib",
+            LogSeverityFilter::Progress
+        ));
+        assert!(log_matches_filter(
+            "[END] Run complete",
+            LogSeverityFilter::Progress
+        ));
+        assert!(!log_matches_filter(
+            "[FAULT] Git: failed",
+            LogSeverityFilter::Progress
+        ));
     }
 }
