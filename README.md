@@ -187,15 +187,20 @@ Automated WCAG 2.2 AA color-contrast tests cover execute-button text and matrix
 status text. Screen-reader, keyboard-only, and contrast-mode testing should be
 performed before release.
 
-## AI contribution files
+## Security and AI contribution files
 
+- [SECURITY.md](SECURITY.md) - vulnerability reporting, security model, and Alpha support status.
 - [AI_POLICY.md](AI_POLICY.md) - permitted use, prohibited use, and review rules.
 - [AI_DISCLOSURE.md](AI_DISCLOSURE.md) - disclosure format for AI-assisted changes.
 - [AGENTS.md](AGENTS.md) - repository-specific guidance for coding agents.
+- [GEMINI.md](GEMINI.md) - Gemini CLI wrapper importing `AGENTS.md`.
 
 ## Repository status
 
+This project is currently in **Alpha** and has **no supported live versions** (see
+[SECURITY.md](SECURITY.md)).
+
 Vendor-specific adapters, remaining upgrade/rollback testing, session cleanup,
 reboot-resume behavior, lab-pilot validation, and certificate rotation remain
-separate work items beyond the current core implementation. Deferred locale
-and localization work is tracked in [FUTURE.md](FUTURE.md).
+separate work items tracked in [TODO.md](TODO.md). Deferred locale and
+localization work is tracked in [FUTURE.md](FUTURE.md).

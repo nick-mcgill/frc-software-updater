@@ -77,4 +77,4 @@ Do not perform real package installation or uninstallation in unit tests.
 - The standalone 0.1 release requires no PFX or Authenticode certificate.
 - MSIX, App Installer, and application Authenticode are deferred optional packaging.
 - Keep application signing separate from Ed25519 manifest signing.
-- Review `AI_POLICY.md` and `AI_DISCLOSURE.md` before AI-assisted changes.
+- Review `SECURITY.md`, `AI_POLICY.md`, and `AI_DISCLOSURE.md` before AI-assisted changes.

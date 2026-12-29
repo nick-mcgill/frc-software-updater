@@ -27,3 +27,6 @@ design, and troubleshooting. AI output remains the contributor's responsibility.
 
 Maintainers may reject any AI-assisted contribution, regardless of whether automated tests pass,
 if it does not meet the project's correctness, security, licensing, or maintainability standards.
+
+For vulnerability reporting and the repository's Alpha security/support status, see
+[SECURITY.md](SECURITY.md). For disclosure format, see [AI_DISCLOSURE.md](AI_DISCLOSURE.md).
