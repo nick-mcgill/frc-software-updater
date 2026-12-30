@@ -1,5 +1,5 @@
 use ed25519_dalek::SigningKey;
-use rand::RngCore;
+use rand::Rng;
 use std::fs;
 use std::io;
 use std::path::PathBuf;
@@ -14,7 +14,7 @@ fn private_key_path() -> io::Result<PathBuf> {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut seed = [0u8; 32];
-    rand::thread_rng().fill_bytes(&mut seed);
+    rand::rng().fill_bytes(&mut seed);
     let signing_key = SigningKey::from_bytes(&seed);
     let private_hex = hex::encode(signing_key.to_bytes());
     let public_hex = hex::encode(signing_key.verifying_key().to_bytes());

@@ -140,13 +140,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let parsed_manifest = load_manifest(&manifest_path)?;
         let mut failures = Vec::new();
         for package in &parsed_manifest.packages {
-            if package.adapter == "winget" {
-                if matches!(package.scope, installer_core::model::Scope::User) {
-                    if let Err(error) = adapters::validate_winget_user_scope(package) {
+            if package.adapter == "winget"
+                && matches!(package.scope, installer_core::model::Scope::User)
+                    && let Err(error) = adapters::validate_winget_user_scope(package) {
                         failures.push(error);
                     }
-                }
-            }
         }
         if failures.is_empty() {
             println!(

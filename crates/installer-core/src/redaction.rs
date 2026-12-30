@@ -203,7 +203,7 @@ fn try_redact_secret_kv(remaining: &str) -> Option<(usize, String)> {
     if matched_key.eq_ignore_ascii_case("authorization") {
         let rest = &remaining[value_start..];
         let trimmed_end = rest
-            .find(|ch: char| ch == '\n' || ch == '\r' || ch == ',' || ch == ';')
+            .find(['\n', '\r', ',', ';'])
             .unwrap_or(rest.len());
         let value = rest[..trimmed_end].trim_end();
         if value.is_empty() {

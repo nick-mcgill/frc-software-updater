@@ -44,8 +44,8 @@ pub fn resolve_session_identity<F>(
 where
     F: Fn(&str) -> Option<String>,
 {
-    if let Some((name, email)) = configured {
-        if let (Some(name), Some(email)) = (
+    if let Some((name, email)) = configured
+        && let (Some(name), Some(email)) = (
             non_empty_trimmed(Some(name)),
             non_empty_trimmed(Some(email)),
         ) {
@@ -55,7 +55,6 @@ where
                 source: GitIdentitySource::GitConfig,
             });
         }
-    }
 
     let git_name = non_empty_trimmed(env_lookup("GIT_USER_NAME").as_deref());
     let git_email = non_empty_trimmed(env_lookup("GIT_USER_EMAIL").as_deref());
@@ -107,8 +106,6 @@ fn query_git_config(key: &str) -> Option<String> {
 pub fn parse_gh_auth_status(exit_success: bool, stdout: &str, stderr: &str) -> GitHubAuthStatus {
     let combined = if stderr.trim().is_empty() {
         stdout.trim()
-    } else if stdout.trim().is_empty() {
-        stderr.trim()
     } else {
         stderr.trim()
     };
@@ -121,6 +118,7 @@ pub fn parse_gh_auth_status(exit_success: bool, stdout: &str, stderr: &str) -> G
     } else {
         redaction::redact_secrets(combined)
     };
+
 
     GitHubAuthStatus {
         cli_available: true,

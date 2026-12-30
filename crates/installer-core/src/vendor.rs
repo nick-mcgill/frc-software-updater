@@ -123,11 +123,9 @@ pub fn probe(package: &Package) -> VendorStatus {
                 .parameters
                 .get("installed_path")
                 .and_then(|v| v.as_str())
-            {
-                if Path::new(executable).is_file() {
+                && Path::new(executable).is_file() {
                     return VendorStatus::Installed;
                 }
-            }
             if let Some(registry_key) = package
                 .parameters
                 .get("registry_key")

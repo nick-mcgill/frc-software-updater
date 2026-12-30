@@ -87,7 +87,7 @@ impl RunState {
     pub fn load(run_id: &str) -> Result<Self, std::io::Error> {
         let path = Self::path(run_id)?;
         let input = fs::read_to_string(path)?;
-        Ok(serde_json::from_str(&input).map_err(std::io::Error::other)?)
+        serde_json::from_str(&input).map_err(std::io::Error::other)
     }
 
     pub fn save_in(&self, path: &Path) -> Result<(), std::io::Error> {

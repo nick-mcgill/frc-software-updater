@@ -244,10 +244,9 @@ impl InstallerApp {
                     .packages
                     .iter()
                     .find(|package| &package.id == package_id)
+                    && let Some(version) = adapters::installed_version(package, package_status)
                 {
-                    if let Some(version) = adapters::installed_version(package, package_status) {
-                        versions.insert(package_id.clone(), version);
-                    }
+                    versions.insert(package_id.clone(), version);
                 }
             }
             let _ = sender.send(WorkerMessage::StatusWithVersions(status, versions));
@@ -425,40 +424,36 @@ impl eframe::App for InstallerApp {
                 WorkerMessage::StatusWithVersions(_, _) => {}
             }
         }
-        if let Some(receiver) = &self.status_receiver {
-            if let Ok(WorkerMessage::StatusWithVersions(status, versions)) = receiver.try_recv() {
-                self.status_busy = false;
-                self.package_status = status;
-                self.installed_versions = versions;
-                if matches!(self.mode, RunMode::Reinstall | RunMode::Uninstall) {
-                    self.selected_packages.retain(|package_id| {
-                        self.package_status
-                            .iter()
-                            .find(|(id, _)| id == package_id)
-                            .map(|(_, status)| status.is_installed())
-                            .unwrap_or(false)
-                    });
-                }
-                self.preflight = preflight::probe();
-                self.log("Rechecked system and package status.");
+        if let Some(receiver) = &self.status_receiver
+            && let Ok(WorkerMessage::StatusWithVersions(status, versions)) = receiver.try_recv()
+        {
+            self.status_busy = false;
+            self.package_status = status;
+            self.installed_versions = versions;
+            if matches!(self.mode, RunMode::Reinstall | RunMode::Uninstall) {
+                self.selected_packages.retain(|package_id| {
+                    self.package_status
+                        .iter()
+                        .find(|(id, _)| id == package_id)
+                        .map(|(_, status)| status.is_installed())
+                        .unwrap_or(false)
+                });
             }
+            self.preflight = preflight::probe();
+            self.log("Rechecked system and package status.");
         }
         egui::CentralPanel::default().show(ui, |ui| {
-            ui.heading("2027 FRC Software Updater");
-            ui.separator();
-
             ui.horizontal(|ui| {
                 ui.label("Manifest");
                 ui.add(egui::TextEdit::singleline(&mut self.manifest_path).desired_width(420.0));
-                if ui.button("Browse").clicked() {
-                    if let Some(path) = rfd::FileDialog::new()
+                if ui.button("Browse").clicked()
+                    && let Some(path) = rfd::FileDialog::new()
                         .add_filter("JSON manifest", &["json"])
                         .pick_file()
                     {
                         self.manifest_path = path.to_string_lossy().into_owned();
                         self.load_manifest();
                     }
-                }
                 if ui.button("Load").clicked() {
                     self.load_manifest();
                 }
@@ -731,15 +726,14 @@ impl eframe::App for InstallerApp {
                                     _ => String::new(),
                                 }
                             };
-                            let target_scope = if self.force_machine_scope
-                                && matches!(package.scope, installer_core::model::Scope::User)
+                            let target_scope = if matches!(package.scope, installer_core::model::Scope::Machine)
+                                || (self.force_machine_scope && matches!(package.scope, installer_core::model::Scope::User))
                             {
-                                Some("Machine")
-                            } else if matches!(package.scope, installer_core::model::Scope::Machine) {
                                 Some("Machine")
                             } else {
                                 None
                             };
+
                             let target = match target_scope {
                                 Some(scope) => format!("{target} ({scope})"),
                                 None => target,
