@@ -106,11 +106,12 @@ pub fn validate(manifest: &Manifest) -> Result<(), ManifestError> {
     }
     if let Some(distribution) = &manifest.distribution {
         if let Some(url) = &distribution.url
-            && !url.starts_with("https://") {
-                return Err(ManifestError::InvalidDistribution(
-                    "manifest URL must use HTTPS".to_string(),
-                ));
-            }
+            && !url.starts_with("https://")
+        {
+            return Err(ManifestError::InvalidDistribution(
+                "manifest URL must use HTTPS".to_string(),
+            ));
+        }
         for sha in distribution
             .sha256
             .iter()

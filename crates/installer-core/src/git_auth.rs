@@ -48,13 +48,14 @@ where
         && let (Some(name), Some(email)) = (
             non_empty_trimmed(Some(name)),
             non_empty_trimmed(Some(email)),
-        ) {
-            return Some(GitIdentity {
-                name,
-                email,
-                source: GitIdentitySource::GitConfig,
-            });
-        }
+        )
+    {
+        return Some(GitIdentity {
+            name,
+            email,
+            source: GitIdentitySource::GitConfig,
+        });
+    }
 
     let git_name = non_empty_trimmed(env_lookup("GIT_USER_NAME").as_deref());
     let git_email = non_empty_trimmed(env_lookup("GIT_USER_EMAIL").as_deref());
@@ -118,7 +119,6 @@ pub fn parse_gh_auth_status(exit_success: bool, stdout: &str, stderr: &str) -> G
     } else {
         redaction::redact_secrets(combined)
     };
-
 
     GitHubAuthStatus {
         cli_available: true,

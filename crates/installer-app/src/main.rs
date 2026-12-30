@@ -2,6 +2,7 @@ use eframe::egui;
 use installer_core::{
     adapters, manifest,
     model::Manifest,
+    model::Scope,
     preflight, runner,
     state::{RunMode, RunState, RunStep, StepStatus},
 };
@@ -726,12 +727,10 @@ impl eframe::App for InstallerApp {
                                     _ => String::new(),
                                 }
                             };
-                            let target_scope = if matches!(package.scope, installer_core::model::Scope::Machine)
-                                || (self.force_machine_scope && matches!(package.scope, installer_core::model::Scope::User))
-                            {
-                                Some("Machine")
-                            } else {
-                                None
+                            let target_scope = match package.scope {
+                                Scope::Machine => Some("Machine"),
+                                Scope::User if self.force_machine_scope => Some("Machine"),
+                                _ => None,
                             };
 
                             let target = match target_scope {

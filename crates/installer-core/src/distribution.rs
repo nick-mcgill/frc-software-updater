@@ -148,9 +148,10 @@ pub fn fetch_manifest(
         .map_err(|error| DistributionError::Download(error.to_string()))?;
     let mut request = client.get(url);
     if let Some((_, metadata, _)) = &cached
-        && let Some(etag) = &metadata.etag {
-            request = request.header("If-None-Match", etag);
-        }
+        && let Some(etag) = &metadata.etag
+    {
+        request = request.header("If-None-Match", etag);
+    }
     let response = match request.send() {
         Ok(response) => response,
         Err(error) => {
@@ -210,32 +211,33 @@ pub fn fetch_manifest(
             }
         }
         if let Some(minimum) = distribution.minimum_season
-            && manifest.season < minimum {
-                return Err(DistributionError::BelowMinimumSeason);
-            }
+            && manifest.season < minimum
+        {
+            return Err(DistributionError::BelowMinimumSeason);
+        }
     }
     if let Some((cached_manifest, cached_metadata, _)) = &cached
         && manifest.season < cached_manifest.season
-            && !manifest
-                .distribution
-                .as_ref()
-                .map(|distribution| distribution.allow_downgrade)
-                .unwrap_or(false)
-        {
-            let sha_allowed = manifest
-                .distribution
-                .as_ref()
-                .map(|distribution| {
-                    distribution
-                        .previous_sha256
-                        .iter()
-                        .any(|sha| sha.eq_ignore_ascii_case(&cached_metadata.sha256))
-                })
-                .unwrap_or(false);
-            if !sha_allowed {
-                return Err(DistributionError::DowngradeRejected);
-            }
+        && !manifest
+            .distribution
+            .as_ref()
+            .map(|distribution| distribution.allow_downgrade)
+            .unwrap_or(false)
+    {
+        let sha_allowed = manifest
+            .distribution
+            .as_ref()
+            .map(|distribution| {
+                distribution
+                    .previous_sha256
+                    .iter()
+                    .any(|sha| sha.eq_ignore_ascii_case(&cached_metadata.sha256))
+            })
+            .unwrap_or(false);
+        if !sha_allowed {
+            return Err(DistributionError::DowngradeRejected);
         }
+    }
     fs::write(&manifest_path, &bytes).map_err(|error| DistributionError::Io(error.to_string()))?;
     let metadata = CacheMetadata {
         sha256: sha256(&bytes),
@@ -278,8 +280,7 @@ pub fn sign_manifest_file(
             .try_into()
             .map_err(|_| DistributionError::InvalidSignature)?,
     );
-    if !hex::encode(signing_key.verifying_key().to_bytes()).eq_ignore_ascii_case(public_key_hex)
-    {
+    if !hex::encode(signing_key.verifying_key().to_bytes()).eq_ignore_ascii_case(public_key_hex) {
         return Err(DistributionError::PinnedKeyMismatch);
     }
     let payload = signed_payload(&manifest)?;
