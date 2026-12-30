@@ -1,0 +1,13 @@
+[licenses.private]
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+skip-tree = [
+    { crate = "windows-sys", reason = "Frequent major releases across transitive dependencies" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

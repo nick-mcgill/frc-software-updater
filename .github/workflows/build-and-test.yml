@@ -24,16 +24,41 @@ jobs:
 
       - name: Install Rust
         uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
+        with:
+          components: rustfmt, clippy
+
+      - name: Audit dependencies and licenses
+        uses: EmbarkStudios/cargo-deny-action@81891ab362b889eb2bd884c3bc80f9bf0f6b9f14 # v2.1.4
+        with:
+          command: check
+          arguments: --all-features --locked
+
+      - name: Install security and SBOM tools
+        uses: cargo-bins/cargo-binstall@61bf47c # v1.30.0 (or pin latest v1.31.0 commit SHA)
+      - run: cargo binstall -y --locked cargo-auditable cargo-cyclonedx
 
       - name: Format
         run: cargo fmt --all -- --check
 
+      - name: Lint
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+
       - name: Test
-        run: cargo test --workspace
+        run: cargo test --workspace --locked
 
-      - name: Build
-        run: cargo build --workspace
+      - name: Build (auditable)
+        run: cargo auditable build --workspace --release --locked
 
+      - name: Generate SBOM
+        run: cargo cyclonedx --format json --all-features --describe binaries
+
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@cf430e0470b5c71d687b9c3e5e5e713163004143 # v7.0.2
+        with:
+          name: sbom-windows
+          path: "**/*.cdx.json"
+          if-no-files-found: error
+      
       - name: Validate manifest
         shell: pwsh
         run: cargo run -p installer-cli -- --validate-manifest --manifest assets/2027-manifest.json
