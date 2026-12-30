@@ -50,3 +50,6 @@ jobs:
             -Dsonar.projectKey=${{ steps.auth.outputs.project-key }}
             -Dsonar.sources=crates
             -Dsonar.exclusions=**/target/**
+            -Dsonar.scm.exclusions.disabled=true
+            -Dsonar.scm.disabled=true
+            
