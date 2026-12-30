@@ -33,7 +33,7 @@ jobs:
 
       - name: Audit security advisories, licenses, bans, and sources (non-blocking)
         continue-on-error: true
-        run: cargo deny check --all-features --locked
+        run: cargo deny --all-features --locked check
 
       - name: Format
         run: cargo fmt --all -- --check
