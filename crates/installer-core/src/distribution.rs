@@ -39,6 +39,15 @@ struct CacheMetadata {
     fetched_at: u64,
 }
 
+pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
+    let digest = Sha256::digest(bytes);
+    let mut out = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        std::fmt::Write::write_fmt(&mut out, format_args!("{byte:02x}")).unwrap();
+    }
+    out
+}
+
 fn cache_paths() -> Result<(PathBuf, PathBuf), DistributionError> {
     let root = std::env::temp_dir()
         .join("frc-software-updater")
@@ -51,7 +60,7 @@ fn cache_paths() -> Result<(PathBuf, PathBuf), DistributionError> {
 }
 
 fn sha256(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
+    sha256_hex(bytes)
 }
 
 fn signed_payload(manifest: &Manifest) -> Result<Vec<u8>, DistributionError> {

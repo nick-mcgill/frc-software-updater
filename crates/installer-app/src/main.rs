@@ -370,7 +370,8 @@ impl InstallerApp {
 }
 
 impl eframe::App for InstallerApp {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
         let messages: Vec<WorkerMessage> = self
             .receiver
             .as_ref()
@@ -442,7 +443,7 @@ impl eframe::App for InstallerApp {
                 self.log("Rechecked system and package status.");
             }
         }
-        egui::CentralPanel::default().show(ctx, |ui| {
+        egui::CentralPanel::default().show(ui, |ui| {
             ui.heading("2027 FRC Software Updater");
             ui.separator();
 

@@ -6,12 +6,12 @@ edition = "2024"
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sha2 = "0.10"
+sha2 = "0.11"
 hex = "0.4"
-ed25519-dalek = "2"
-reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
+ed25519-dalek = "3"
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls"] }
 thiserror = "2"
 
 [dev-dependencies]
-rand = "0.8"
-dirs = "5"
+rand = "0.10"
+dirs = "7"

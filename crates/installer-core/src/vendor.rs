@@ -1,6 +1,6 @@
+use crate::distribution::sha256_hex;
 use crate::model::Package;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::Path;
 use std::process::Command;
@@ -113,7 +113,7 @@ fn parameter_text<'a>(package: &'a Package, name: &str) -> Result<&'a str, Strin
 fn hash_file(path: &Path) -> Result<String, String> {
     let bytes =
         fs::read(path).map_err(|error| format!("could not read {}: {error}", path.display()))?;
-    Ok(format!("{:x}", Sha256::digest(&bytes)))
+    Ok(sha256_hex(&bytes))
 }
 
 pub fn probe(package: &Package) -> VendorStatus {
