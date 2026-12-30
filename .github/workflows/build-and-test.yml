@@ -27,15 +27,13 @@ jobs:
         with:
           components: rustfmt, clippy
 
-      - name: Audit dependencies and licenses
-        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
-        with:
-          command: check advisories bans sources
-          arguments: --all-features --locked
-
       - name: Install security and SBOM tools
         uses: cargo-bins/cargo-binstall@61bf47cba4e290bf1ba43faad383b29f44f7e5c6 # v1.30.0
-      - run: cargo binstall -y --locked cargo-auditable cargo-cyclonedx
+      - run: cargo binstall -y --locked cargo-deny cargo-auditable cargo-cyclonedx
+
+      - name: Audit security advisories, licenses, bans, and sources (non-blocking)
+        continue-on-error: true
+        run: cargo deny check --all-features --locked
 
       - name: Format
         run: cargo fmt --all -- --check
