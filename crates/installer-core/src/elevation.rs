@@ -1,5 +1,6 @@
 use crate::model::Package;
 use crate::redaction;
+use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::Path;
@@ -32,35 +33,50 @@ fn ps_quote(value: &str) -> String {
     format!("'{}'", value.replace('\'', "''"))
 }
 
+struct RequestFileGuard {
+    directory: std::path::PathBuf,
+}
+
+impl Drop for RequestFileGuard {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.directory);
+    }
+}
+
 #[cfg(windows)]
 pub fn run_machine_package(package: &Package) -> Result<(), String> {
     let root = std::env::temp_dir()
         .join("frc-software-updater")
         .join("elevation");
     fs::create_dir_all(&root).map_err(|error| error.to_string())?;
-    let request_id = format!(
-        "{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|duration| duration.as_secs())
-            .unwrap_or_default()
-    );
-    let package_path = root.join(format!("{request_id}-package.json"));
-    let result_path = root.join(format!("{request_id}-result.json"));
-    fs::write(
-        &package_path,
-        serde_json::to_vec(package).map_err(|error| error.to_string())?,
-    )
-    .map_err(|error| format!("could not stage elevated package: {error}"))?;
+    let package_json = serde_json::to_vec(package)
+        .map_err(|error| format!("could not serialize package: {error}"))?;
+    let mut key_bytes = [0u8; 32];
+    getrandom::fill(&mut key_bytes)
+        .map_err(|error| format!("could not generate elevation request key: {error}"))?;
+    let signing_key = SigningKey::from_bytes(&key_bytes);
+    let public_key_hex = hex::encode(signing_key.verifying_key().to_bytes());
+    let request_directory = root.join(&public_key_hex[..16]);
+    fs::create_dir(&request_directory)
+        .map_err(|error| format!("could not create elevation request directory: {error}"))?;
+    let _request_guard = RequestFileGuard {
+        directory: request_directory.clone(),
+    };
+    let package_path = request_directory.join("package.json");
+    let result_path = request_directory.join("result.json");
+    let signature_hex = hex::encode(signing_key.sign(&package_json).to_bytes());
+    fs::write(&package_path, package_json)
+        .map_err(|error| format!("could not stage elevated package: {error}"))?;
 
     let exe = std::env::current_exe()
         .map_err(|error| format!("could not locate installer executable: {error}"))?;
     let script = format!(
-        "$process = Start-Process -FilePath {} -ArgumentList @('--elevated-winget','--package-json',{},'--result-json',{}) -Verb RunAs -Wait -PassThru; exit $process.ExitCode",
+        "$process = Start-Process -FilePath {} -ArgumentList @('--elevated-winget','--package-json',{},'--result-json',{},'--elevated-request-public-key',{},'--elevated-request-signature',{}) -Verb RunAs -Wait -PassThru; exit $process.ExitCode",
         ps_quote(&exe.to_string_lossy()),
         ps_quote(&package_path.to_string_lossy()),
-        ps_quote(&result_path.to_string_lossy())
+        ps_quote(&result_path.to_string_lossy()),
+        ps_quote(&public_key_hex),
+        ps_quote(&signature_hex)
     );
     let encoded = utf16le_base64(&script);
 
@@ -82,9 +98,7 @@ pub fn run_machine_package(package: &Package) -> Result<(), String> {
     let deadline = Instant::now() + Duration::from_secs(60 * 30);
     loop {
         if result_path.exists() {
-            let result = read_elevated_result(&result_path);
-            cleanup_request_files(&package_path, &result_path);
-            return result;
+            return read_elevated_result(&result_path);
         }
         if Instant::now() >= deadline {
             return Err("timed out waiting for the elevated operation".to_string());
@@ -98,11 +112,20 @@ pub fn run_machine_package(_package: &Package) -> Result<(), String> {
     Err("elevation is only available on Windows".to_string())
 }
 
-pub fn execute_elevated_request(package_path: &Path, result_path: &Path) -> Result<(), String> {
+pub fn execute_elevated_request(
+    package_path: &Path,
+    result_path: &Path,
+    public_key_hex: &str,
+    signature_hex: &str,
+) -> Result<(), String> {
     let package_json = fs::read(package_path)
         .map_err(|error| format!("could not read elevated package request: {error}"))?;
+    verify_elevated_request(&package_json, public_key_hex, signature_hex)?;
     let package: Package = serde_json::from_slice(&package_json)
         .map_err(|error| format!("invalid elevated package request: {error}"))?;
+    if !matches!(package.scope, crate::model::Scope::Machine) {
+        return Err("elevated package request must target machine scope".to_string());
+    }
     let result = match package.adapter.as_str() {
         "winget" => match crate::adapters::apply_winget(&package) {
             Ok(()) => ElevatedResult {
@@ -135,6 +158,29 @@ pub fn execute_elevated_request(package_path: &Path, result_path: &Path) -> Resu
     } else {
         Err(result.message)
     }
+}
+
+fn verify_elevated_request(
+    package_json: &[u8],
+    public_key_hex: &str,
+    signature_hex: &str,
+) -> Result<(), String> {
+    let public_key_bytes = hex::decode(public_key_hex)
+        .map_err(|_| "invalid elevated request public key".to_string())?;
+    let public_key_array: [u8; 32] = public_key_bytes
+        .try_into()
+        .map_err(|_| "invalid elevated request public key".to_string())?;
+    let public_key = VerifyingKey::from_bytes(&public_key_array)
+        .map_err(|_| "invalid elevated request public key".to_string())?;
+    let signature_bytes =
+        hex::decode(signature_hex).map_err(|_| "invalid elevated request signature".to_string())?;
+    let signature_array: [u8; 64] = signature_bytes
+        .try_into()
+        .map_err(|_| "invalid elevated request signature".to_string())?;
+    let signature = Signature::from_bytes(&signature_array);
+    public_key
+        .verify(package_json, &signature)
+        .map_err(|_| "elevated package request signature verification failed".to_string())
 }
 
 fn read_elevated_result(path: &Path) -> Result<(), String> {
@@ -220,5 +266,31 @@ mod tests {
     #[test]
     fn powershell_quote_escapes_apostrophe() {
         assert_eq!(ps_quote("O'Brien"), "'O''Brien'");
+    }
+
+    #[test]
+    fn elevated_request_signature_rejects_tampering() {
+        let signing_key = SigningKey::from_bytes(&[7u8; 32]);
+        let original = serde_json::to_vec(&package()).unwrap();
+        let signature = signing_key.sign(&original);
+        let mut tampered = original.clone();
+        tampered.push(b' ');
+
+        assert!(
+            verify_elevated_request(
+                &original,
+                &hex::encode(signing_key.verifying_key().to_bytes()),
+                &hex::encode(signature.to_bytes()),
+            )
+            .is_ok()
+        );
+        assert!(
+            verify_elevated_request(
+                &tampered,
+                &hex::encode(signing_key.verifying_key().to_bytes()),
+                &hex::encode(signature.to_bytes()),
+            )
+            .is_err()
+        );
     }
 }

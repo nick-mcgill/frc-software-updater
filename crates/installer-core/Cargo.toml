@@ -11,6 +11,7 @@ hex = "0.4"
 ed25519-dalek = "3"
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls"] }
 thiserror = "2"
+getrandom = "0.4"
 
 [dev-dependencies]
 rand = "0.10"

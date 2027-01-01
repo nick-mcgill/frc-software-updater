@@ -43,6 +43,10 @@ struct Cli {
     #[arg(long)]
     result_json: Option<PathBuf>,
     #[arg(long)]
+    elevated_request_public_key: Option<String>,
+    #[arg(long)]
+    elevated_request_signature: Option<String>,
+    #[arg(long)]
     machine_scope: bool,
     #[arg(long, alias = "manual")]
     interactive: bool,
@@ -128,8 +132,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if cli.elevated_winget {
         let package_path = cli.package_json.ok_or("missing --package-json")?;
         let result_path = cli.result_json.ok_or("missing --result-json")?;
-        installer_core::elevation::execute_elevated_request(&package_path, &result_path)
-            .map_err(std::io::Error::other)?;
+        let public_key = cli
+            .elevated_request_public_key
+            .ok_or("missing --elevated-request-public-key")?;
+        let signature = cli
+            .elevated_request_signature
+            .ok_or("missing --elevated-request-signature")?;
+        installer_core::elevation::execute_elevated_request(
+            &package_path,
+            &result_path,
+            &public_key,
+            &signature,
+        )
+        .map_err(std::io::Error::other)?;
         return Ok(());
     }
 

@@ -1,5 +1,8 @@
 # Future Work and Enhancements
 
+Security review findings and remediation status are tracked in
+[SECURITY_FINDINGS.md](SECURITY_FINDINGS.md).
+
 ## Completed in the current repository
 
 - [x] Rust Cargo workspace with core, CLI, and GUI crates

@@ -857,9 +857,45 @@ fn main() {
                 std::process::exit(2);
             }
         };
+        let public_key = args
+            .iter()
+            .position(|arg| arg == "--elevated-request-public-key")
+            .and_then(|index| args.get(index + 1))
+            .ok_or_else(|| {
+                std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    "missing --elevated-request-public-key",
+                )
+            });
+        let public_key = match public_key {
+            Ok(value) => value,
+            Err(error) => {
+                eprintln!("{error}");
+                std::process::exit(2);
+            }
+        };
+        let signature = args
+            .iter()
+            .position(|arg| arg == "--elevated-request-signature")
+            .and_then(|index| args.get(index + 1))
+            .ok_or_else(|| {
+                std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    "missing --elevated-request-signature",
+                )
+            });
+        let signature = match signature {
+            Ok(value) => value,
+            Err(error) => {
+                eprintln!("{error}");
+                std::process::exit(2);
+            }
+        };
         if let Err(error) = installer_core::elevation::execute_elevated_request(
             std::path::Path::new(package),
             std::path::Path::new(result),
+            public_key,
+            signature,
         ) {
             eprintln!("{error}");
             std::process::exit(1);
