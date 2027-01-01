@@ -3,6 +3,12 @@
 Security review findings and remediation status are tracked in
 [SECURITY_FINDINGS.md](SECURITY_FINDINGS.md).
 
+For the 2027 baseline, the current WPILib setup documentation targets
+Systemcore and its 2027 beta release notes state that NI Driver Station
+support was removed. The NI FRC Game Tools tasks below are therefore
+superseded unless a separate legacy-compatibility requirement is approved.
+Source: [WPILib Installation Guide](https://docs.wpilib.org/en/latest/docs/zero-to-motion/wpilib-setup.html).
+
 ## Completed in the current repository
 
 - [x] Rust Cargo workspace with core, CLI, and GUI crates
@@ -47,9 +53,14 @@ Security review findings and remediation status are tracked in
 
 ### Vendor adapters
 
-- [ ] Complete NI FRC Game Tools prior-season uninstall detection
-- [ ] Complete NI reboot-state tracking and post-reboot continuation
-- [ ] Complete NI silent installer automation
+- [x] Decide NI FRC Game Tools scope for the 2027 baseline: exclude NI
+  packages from the default Systemcore baseline because the WPILib 2027
+  release notes state that NI Driver Station support was removed
+- [ ] (Legacy compatibility only) Complete NI FRC Game Tools prior-season
+  uninstall detection
+- [ ] (Legacy compatibility only) Complete NI reboot-state tracking and
+  post-reboot continuation
+- [ ] (Legacy compatibility only) Complete NI silent installer automation
 - [ ] Complete WPILib ISO download, dynamic mount, installer discovery, and dismount
 - [ ] Complete REV Hardware Client 2 supported WinGet/direct package flow
 - [ ] Add typed direct-installer registry/file probes
